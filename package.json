@@ -1,0 +1,24 @@
+{
+  "name": "bpe-tokenizer",
+  "version": "1.0.0",
+  "description": "Byte Pair Encoding tokenizer — GPT-2/3/4 style BPE implementation",
+  "main": "dist/index.js",
+  "bin": {
+    "bpe": "dist/index.js"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc && node dist/index.js",
+    "test": "node --test dist/**/*.test.js"
+  },
+  "keywords": [
+    "bpe",
+    "tokenizer",
+    "gpt",
+    "nlp"
+  ],
+  "author": "",
+  "license": "MIT"
+}
