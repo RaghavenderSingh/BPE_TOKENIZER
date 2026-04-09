@@ -1,12 +1,16 @@
+import { getBaseByteTokens } from "../text/byteEncoder.js";
+
 export class Vocabulary {
   private tokenToId: Map<string, number> = new Map();
   private idToToken: string[] = [];
 
   constructor() {
-    // Initialize with special tokens
+    // Initialize with special tokens (GPT-2 style)
     this.addTokenInternal("<|endoftext|>");
     this.addTokenInternal("<|pad|>");
-    this.addTokenInternal("<|unk|>");
+
+    // Initialize with 256 byte tokens
+    this.addTokens(getBaseByteTokens());
   }
 
   /**

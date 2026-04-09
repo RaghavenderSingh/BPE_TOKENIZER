@@ -1,231 +1,110 @@
-#!/usr/bin/env node
-
 import { trainCommand } from "./commands/train.js";
 import { encodeCommand } from "./commands/encode.js";
 import { decodeCommand } from "./commands/decode.js";
-import { statsCommand } from "./commands/stats.js";
+import { benchmarkCommand } from "./commands/benchmark.js";
 
 async function main() {
   const args = process.argv.slice(2);
+  const command = args[0];
 
-  if (args.length === 0) {
+  if (!command || command === "--help" || command === "-h") {
     printHelp();
-    process.exit(0);
+    return;
   }
 
-  const command = args[0];
+  const parsed = parseArgs(args.slice(1));
 
   try {
     switch (command) {
       case "train":
-        await handleTrain(args.slice(1));
+        await trainCommand(parsed as any);
         break;
       case "encode":
-        handleEncode(args.slice(1));
+        await encodeCommand(parsed as any);
         break;
       case "decode":
-        handleDecode(args.slice(1));
+        await decodeCommand(parsed as any);
         break;
-      case "stats":
-        handleStats(args.slice(1));
-        break;
-      case "--help":
-      case "-h":
-        printHelp();
+      case "benchmark":
+        await benchmarkCommand(parsed as any);
         break;
       default:
         console.error(`Unknown command: ${command}`);
         printHelp();
         process.exit(1);
     }
-  } catch (error) {
-    console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);
+  } catch (error: any) {
+    console.error(`Error: ${error.message}`);
     process.exit(1);
   }
 }
 
-async function handleTrain(args: string[]) {
-  const parsed = parseArgs(args);
+function parseArgs(args: string[]): Record<string, any> {
+  const result: Record<string, any> = {};
+  const positional: string[] = [];
 
-  if (!parsed.corpus || !parsed["vocab-size"] || !parsed.save) {
-    console.error("Usage: bpe train --corpus <file> --vocab-size <number> --save <file>");
-    process.exit(1);
-  }
-
-  await trainCommand({
-    corpus: parsed.corpus,
-    "vocab-size": parseInt(parsed["vocab-size"]),
-    save: parsed.save,
-  });
-}
-
-function handleEncode(args: string[]) {
-  const parsed = parseArgs(args);
-
-  if (!parsed.vocab || !parsed.text) {
-    // Try to get text from remaining args
-    const textStart = args.indexOf("--vocab") + 2;
-    if (textStart < args.length) {
-      parsed.text = args.slice(textStart).join(" ");
-    }
-  }
-
-  if (!parsed.vocab) {
-    console.error("Usage: bpe encode --vocab <file> [--show-tokens] <text>");
-    process.exit(1);
-  }
-
-  // If text is still empty, get it from the last positional argument
-  if (!parsed.text) {
-    // Find the position after all --flags
-    let lastFlagIndex = -1;
-    for (let i = 0; i < args.length; i++) {
-      if (args[i].startsWith("--")) {
-        lastFlagIndex = i + 1;
-      }
-    }
-
-    if (lastFlagIndex < args.length) {
-      parsed.text = args.slice(lastFlagIndex).join(" ");
-    }
-  }
-
-  if (!parsed.text) {
-    console.error("Usage: bpe encode --vocab <file> [--show-tokens] <text>");
-    process.exit(1);
-  }
-
-  encodeCommand({
-    vocab: parsed.vocab,
-    "show-tokens": "show-tokens" in parsed,
-    text: parsed.text,
-  });
-}
-
-function handleDecode(args: string[]) {
-  const parsed = parseArgs(args);
-
-  if (!parsed.vocab) {
-    console.error("Usage: bpe decode --vocab <file> <token_ids>");
-    process.exit(1);
-  }
-
-  // Get remaining arguments as token IDs
-  let ids = "";
-  let skipNext = false;
   for (let i = 0; i < args.length; i++) {
-    if (skipNext) {
-      skipNext = false;
-      continue;
-    }
-
-    if (args[i] === "--vocab") {
-      skipNext = true;
-      continue;
-    }
-
-    if (!args[i].startsWith("--")) {
-      ids = args.slice(i).join(" ");
-      break;
-    }
-  }
-
-  if (!ids) {
-    console.error("Usage: bpe decode --vocab <file> <token_ids>");
-    process.exit(1);
-  }
-
-  decodeCommand({
-    vocab: parsed.vocab,
-    ids,
-  });
-}
-
-function handleStats(args: string[]) {
-  const parsed = parseArgs(args);
-
-  if (!parsed.vocab) {
-    console.error("Usage: bpe stats --vocab <file>");
-    process.exit(1);
-  }
-
-  statsCommand({
-    vocab: parsed.vocab,
-  });
-}
-
-function parseArgs(args: string[]): Record<string, string> {
-  const parsed: Record<string, string> = {};
-  let i = 0;
-
-  while (i < args.length) {
-    if (args[i].startsWith("--")) {
-      const key = args[i].substring(2);
-
-      if (key === "show-tokens") {
-        parsed[key] = "true";
+    const arg = args[i];
+    if (arg.startsWith("--")) {
+      const key = arg.slice(2);
+      const nextArg = args[i + 1];
+      if (nextArg && !nextArg.startsWith("--")) {
+        result[key] = isNaN(Number(nextArg)) ? nextArg : Number(nextArg);
         i++;
-      } else if (i + 1 < args.length && !args[i + 1].startsWith("--")) {
-        parsed[key] = args[i + 1];
-        i += 2;
       } else {
-        i++;
-      }
-    } else if (args[i].startsWith("-")) {
-      const key = args[i].substring(1);
-
-      if (i + 1 < args.length && !args[i + 1].startsWith("-")) {
-        parsed[key] = args[i + 1];
-        i += 2;
-      } else {
-        i++;
+        result[key] = true;
       }
     } else {
-      // Positional argument
-      if (!parsed.text) {
-        parsed.text = args[i];
-      }
-      i++;
+      positional.push(arg);
     }
   }
 
-  return parsed;
+  // Map positionals to key arguments if missing
+  if (positional.length > 0) {
+    if (!result.text && !result.ids) {
+      result.text = positional.join(" ");
+      result.ids = positional.join(" ");
+    }
+  }
+
+  return result;
 }
 
 function printHelp() {
-  console.log(`BPE Tokenizer — Byte Pair Encoding for GPT-style tokenization
+  console.log(`
+Byte-Level BPE Tokenizer CLI (v2.0)
 
 Usage: bpe <command> [options]
 
 Commands:
+  train       Train a new vocabulary on a text corpus
+  encode      Encode text into token IDs
+  decode      Decode token IDs back into text
+  benchmark   Run performance and compression analysis
 
-  train                  Train BPE on a corpus
-    --corpus <file>        Path to corpus file
-    --vocab-size <num>     Target vocabulary size
-    --save <file>          Save vocab to file
+Options for 'train':
+  --corpus <file>        Path to text corpus
+  --vocab-size <num>     Target vocabulary size
+  --save <file>          Save vocab to file
+  [--min-frequency <n>]  Minimum pair frequency (default: 1)
 
-  encode                 Encode text to token IDs
-    --vocab <file>         Path to vocab file
-    [--show-tokens]        Show human-readable tokens
-    <text>                 Text to encode
+Options for 'encode':
+  --vocab <file>         Path to vocab file
+  --text <string>        Text to encode (or use positional args)
+  [--file <path>]        Read from file instead of string
+  [--show-tokens]        Show tokens instead of IDs
 
-  decode                 Decode token IDs to text
-    --vocab <file>         Path to vocab file
-    <token_ids>            Space-separated token IDs
+Options for 'decode':
+  --vocab <file>         Path to vocab file
+  --ids <string>         Token IDs (or use positional args)
+  [--file <path>]        Read ID sequences from file (one per line)
 
-  stats                  Show vocabulary statistics
-    --vocab <file>         Path to vocab file
-
-Examples:
-
-  bpe train --corpus data/corpus.txt --vocab-size 5000 --save vocab.json
-  bpe encode --vocab vocab.json "Hello, how are you?"
-  bpe encode --vocab vocab.json --show-tokens "Hello world"
-  bpe decode --vocab vocab.json "15496 11 703"
-  bpe stats --vocab vocab.json`);
+Example:
+  bpe train --corpus data.txt --vocab-size 5000 --save vocab.json
+  bpe encode --vocab vocab.json "Hello world"
+  bpe encode --vocab vocab.json --file test.txt > encoded.txt
+  bpe benchmark --corpus data.txt --vocab-size 1000
+`);
 }
 
-main().catch((error) => {
-  console.error("Fatal error:", error);
-  process.exit(1);
-});
+main();

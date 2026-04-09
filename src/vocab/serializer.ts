@@ -1,7 +1,7 @@
 import { Vocabulary } from "./vocabulary.js";
 import { MergeRules } from "../bpe/mergeRules.js";
-import * as fs from "fs";
-import * as path from "path";
+import * as fs from "node:fs";
+import * as path from "node:path";
 
 export interface VocabFile {
   version: string;
@@ -26,7 +26,7 @@ export class VocabSerializer {
     }
 
     const vocabFile: VocabFile = {
-      version: "1.0",
+      version: "2.0",
       vocabSize: vocab.size,
       tokenToId: vocab.getTokenToIdMap(),
       mergeRules: rules.getPairs(),
@@ -43,6 +43,13 @@ export class VocabSerializer {
   ): { vocabulary: Vocabulary; mergeRules: MergeRules } {
     const data = fs.readFileSync(filePath, "utf-8");
     const vocabFile: VocabFile = JSON.parse(data);
+
+    // Version guard
+    if (vocabFile.version !== "2.0") {
+      throw new Error(
+        `Unsupported vocab version ${vocabFile.version}. Re-train with current code (v2.0+).`
+      );
+    }
 
     // Reconstruct vocabulary
     const vocabulary = Vocabulary.fromTokenMap(vocabFile.tokenToId);

@@ -1,7 +1,7 @@
 {
   "name": "bpe-tokenizer",
   "version": "1.0.0",
-  "description": "Byte Pair Encoding tokenizer — GPT-2/3/4 style BPE implementation",
+  "description": "Production-grade Byte-Level BPE tokenizer with GPT-2 byte bijection.",
   "main": "dist/index.js",
   "bin": {
     "bpe": "dist/index.js"
@@ -12,6 +12,10 @@
     "start": "node dist/index.js",
     "dev": "tsc && node dist/index.js",
     "test": "node --test dist/**/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0"
   },
   "keywords": [
     "bpe",
